@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bugema University Alumni | Admin Dashboard</title>
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .admin-metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 24px;
+      margin-bottom: 32px;
+    }
+    .metric-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 24px;
+      text-align: center;
+      box-shadow: var(--shadow);
+    }
+    .metric-card h3 {
+      margin: 0 0 8px 0;
+      color: var(--muted);
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .metric-card .val {
+      font-size: 32px;
+      font-weight: 700;
+      color: var(--brand);
+    }
+    
+    .admin-section {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 24px;
+      margin-bottom: 32px;
+      box-shadow: var(--shadow);
+      overflow-x: auto;
+    }
+    .admin-section h2 {
+      margin-top: 0;
+      color: var(--ink);
+      border-bottom: 2px solid var(--line);
+      padding-bottom: 12px;
+      margin-bottom: 16px;
+    }
+    
+    .admin-table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 600px;
+    }
+    .admin-table th, .admin-table td {
+      padding: 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--line);
+    }
+    .admin-table th {
+      background: #f8fafc;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 14px;
+    }
+    .admin-table tbody tr:hover {
+      background: #f1f5f9;
+    }
+    .admin-table td {
+      color: var(--ink);
+      font-size: 14px;
+    }
+    
+    .tag {
+      display: inline-block;
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: #ecfdf7;
+      color: #059669;
+    }
+    .tag.warning { background: #fef3c7; color: #d97706; }
+    .tag.info { background: #eff6ff; color: #2563eb; }
+    
+    .loading {
+      text-align: center;
+      padding: 40px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-wrap">
+      <div class="brand">
+        <img src="pics/BU%20logo.jpeg" alt="BU Logo" class="brand-logo" />
+        <div class="brand-text">
+          <span class="brand-name">Bugema University</span>
+          <span class="brand-tagline">Admin Dashboard</span>
+        </div>
+      </div>
+      <nav class="nav">
+        <a href="index.html">Back to Home</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <h1 class="page-title">Dashboard Overview</h1>
+    <p class="page-subtitle">View and manage alumni submissions, feedback, and donations.</p>
+
+    <div id="loading" class="loading">Loading dashboard data...</div>
+    
+    <div id="dashboard-content" style="display: none;">
+      <!-- Metrics -->
+      <div class="admin-metrics">
+        <div class="metric-card">
+          <h3>Total Donations</h3>
+          <div class="val" id="metric-donations">UGX 0</div>
+        </div>
+        <div class="metric-card">
+          <h3>Feedback Entries</h3>
+          <div class="val" id="metric-feedback">0</div>
+        </div>
+        <div class="metric-card">
+          <h3>Total Applications</h3>
+          <div class="val" id="metric-applications">0</div>
+        </div>
+      </div>
+
+      <!-- Feedback Table -->
+      <section class="admin-section">
+        <h2>Recent Feedback</h2>
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Rating</th>
+              <th>Label</th>
+              <th>Comment</th>
+            </tr>
+          </thead>
+          <tbody id="table-feedback"></tbody>
+        </table>
+      </section>
+
+      <!-- Applications Table -->
+      <section class="admin-section">
+        <h2>Submitted Applications</h2>
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Form Type</th>
+              <th>Applicant Name / Email</th>
+              <th>Details</th>
+            </tr>
+          </thead>
+          <tbody id="table-applications"></tbody>
+        </table>
+      </section>
+
+      <!-- Donations Table -->
+      <section class="admin-section">
+        <h2>Successful Donations</h2>
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Donor Name</th>
+              <th>Amount</th>
+              <th>Purpose</th>
+            </tr>
+          </thead>
+          <tbody id="table-donations"></tbody>
+        </table>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-bottom">
+      &copy; 2026 Bugema University Alumni Association. All rights reserved. | <a href="admin-login.html" style="color: inherit; text-decoration: none; opacity: 0.7;">Admin Login</a>
+    </div>
+  </footer>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      // 1. Client-side security check
+      let user = null;
+      try { user = JSON.parse(localStorage.getItem('buUser')); } catch(e) {}
+      
+      if (!user || user.role !== 'admin') {
+        alert('Unauthorized access. Redirecting to home.');
+        window.location.href = 'index.html';
+        return;
+      }
+
+      // 2. Fetch data with authorization header
+      fetch('/api/admin/data', {
+        headers: {
+          'user-id': user.id
+        }
+      })
+        .then(r => {
+          if (!r.ok) {
+            if (r.status === 401 || r.status === 403) {
+              alert('Session expired or unauthorized. Redirecting to home.');
+              localStorage.removeItem('buUser');
+              window.location.href = 'index.html';
+            }
+            throw new Error('Failed to fetch');
+          }
+          return r.json();
+        })
+        .then(data => {
+          document.getElementById('loading').style.display = 'none';
+          document.getElementById('dashboard-content').style.display = 'block';
+
+          // Populate metrics
+          document.getElementById('metric-donations').textContent = 'UGX ' + data.stats.donationsTotal.toLocaleString();
+          document.getElementById('metric-feedback').textContent = data.stats.feedbackCount;
+          document.getElementById('metric-applications').textContent = data.stats.applicationsCount;
+
+          // Populate Feedback
+          const fbBody = document.getElementById('table-feedback');
+          if (data.feedback.length === 0) {
+            fbBody.innerHTML = '<tr><td colspan="4" style="text-align:center">No feedback yet</td></tr>';
+          } else {
+            data.feedback.forEach(f => {
+              const tr = document.createElement('tr');
+              const stars = '★'.repeat(f.rating) + '☆'.repeat(5 - f.rating);
+              tr.innerHTML = `
+                <td>${new Date(f.created_at).toLocaleString()}</td>
+                <td style="color:#c9a227; font-size:16px;">${stars}</td>
+                <td><span class="tag ${f.rating >= 4 ? '' : (f.rating === 3 ? 'warning' : 'warning')}">${f.label}</span></td>
+                <td>${f.comment || '<i>No comment</i>'}</td>
+              `;
+              fbBody.appendChild(tr);
+            });
+          }
+
+          // Populate Applications
+          const appBody = document.getElementById('table-applications');
+          if (data.applications.length === 0) {
+            appBody.innerHTML = '<tr><td colspan="4" style="text-align:center">No applications yet</td></tr>';
+          } else {
+            data.applications.forEach(a => {
+              const tr = document.createElement('tr');
+              let parsed = {};
+              try { parsed = JSON.parse(a.data_json); } catch(e){}
+              
+              const name = parsed.Name || parsed.name || 'N/A';
+              const email = parsed.Email || parsed.email || parsed.Contact || parsed.contact || 'N/A';
+              
+              // format details string
+              let detailsStr = '';
+              for (const [key, value] of Object.entries(parsed)) {
+                if(key !== 'Name' && key !== 'name' && key !== 'Email' && key !== 'email') {
+                  detailsStr += `<strong>${key}:</strong> ${value}<br/>`;
+                }
+              }
+
+              tr.innerHTML = `
+                <td>${new Date(a.created_at).toLocaleString()}</td>
+                <td><span class="tag info">${a.form_type}</span></td>
+                <td><strong>${name}</strong><br/><span style="color:var(--muted)">${email}</span></td>
+                <td style="font-size:12px;">${detailsStr}</td>
+              `;
+              appBody.appendChild(tr);
+            });
+          }
+
+          // Populate Donations
+          const donBody = document.getElementById('table-donations');
+          if (data.donations.length === 0) {
+            donBody.innerHTML = '<tr><td colspan="4" style="text-align:center">No donations yet</td></tr>';
+          } else {
+            data.donations.forEach(d => {
+              const tr = document.createElement('tr');
+              tr.innerHTML = `
+                <td>${new Date(d.created_at).toLocaleString()}</td>
+                <td><strong>${d.donor_name}</strong></td>
+                <td>${d.currency} ${d.amount.toLocaleString()}</td>
+                <td>${d.purpose}</td>
+              `;
+              donBody.appendChild(tr);
+            });
+          }
+        })
+        .catch(err => {
+          console.error(err);
+          document.getElementById('loading').textContent = 'Error loading data. Make sure you are logged in or the server is running.';
+        });
+    });
+  </script>
+</body>
+</html>
